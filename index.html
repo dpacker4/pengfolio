@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Penguin Portfolio</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--fg:#0d2438;--glass:rgba(255,255,255,.55);--edge:rgba(255,255,255,.7);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--fg:#e8f4ff;--glass:rgba(12,28,44,.55);--edge:rgba(255,255,255,.18)}}
+:root[data-theme="dark"]{--fg:#e8f4ff;--glass:rgba(12,28,44,.55);--edge:rgba(255,255,255,.18)}
+html,body{height:100%;margin:0;overflow:hidden;background:#cfe8f5;font:14px/1.4 system-ui,sans-serif;color:var(--fg)}
+canvas{position:fixed;inset:0;display:block}
+.chip{position:fixed;left:16px;padding:10px 14px;border-radius:14px;background:var(--glass);border:1px solid var(--edge);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);transition:opacity .3s,transform .3s}
+#hint{top:calc(16px + env(safe-area-inset-top,0px))}
+#card{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));width:min(380px,calc(100% - 32px));max-height:min(62vh,560px);overflow:auto;box-sizing:border-box;padding:18px;border-radius:20px;background:var(--glass);border:1px solid var(--edge);backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) saturate(1.4);box-shadow:0 12px 40px rgba(10,40,70,.25);opacity:0;transform:translateY(16px) scale(.98);pointer-events:none;transition:opacity .35s,transform .35s}
+#card.on{opacity:1;transform:none;pointer-events:auto}
+#card h2{margin:0 28px 8px 0;font-size:20px}
+#card p{margin:10px 0}
+#card .x{position:absolute;top:10px;right:12px;border:0;background:none;color:inherit;font-size:22px;cursor:pointer}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tags span{font-size:12px;padding:3px 9px;border-radius:99px;background:var(--edge)}
+.gal{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;margin:12px 0}
+.gal img{height:120px;border-radius:12px;scroll-snap-align:start;flex:none}
+.links{display:flex;gap:8px;margin-top:6px}
+.links a{flex:1;text-align:center;padding:8px 12px;border-radius:10px;border:1px solid var(--fg);color:var(--fg);text-decoration:none}
+.links a:hover{background:var(--edge)}
+#intro{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px;background:linear-gradient(#b9dcef,#eaf6ff);color:#0d2438;transition:opacity .6s}
+#intro.off{opacity:0;pointer-events:none}
+#intro h1{margin:0;font-size:clamp(28px,6vw,48px)}
+#intro p{margin:0;max-width:34ch;opacity:.75}
+#intro small{opacity:.6}
+#go{font:inherit;font-size:16px;padding:12px 28px;border:0;border-radius:99px;background:#0d2438;color:#fff;cursor:pointer}
+#muteBtn{position:fixed;left:16px;top:calc(64px + env(safe-area-inset-top,0px));font:inherit;color:var(--fg);cursor:pointer;padding:8px 12px;border-radius:14px;background:var(--glass);border:1px solid var(--edge);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+#menuBtn,#menu button{font:inherit;color:var(--fg);cursor:pointer}
+#menuBtn{position:fixed;right:16px;top:calc(16px + env(safe-area-inset-top,0px));padding:10px 14px;border-radius:14px;background:var(--glass);border:1px solid var(--edge);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+#menu{position:fixed;right:16px;top:calc(64px + env(safe-area-inset-top,0px));display:none;flex-direction:column;gap:2px;min-width:200px;max-height:50vh;overflow:auto;padding:6px;border-radius:16px;background:var(--glass);border:1px solid var(--edge);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+#menu.on{display:flex}
+#menu button{display:flex;align-items:center;gap:10px;padding:9px 12px;border:0;border-radius:10px;background:none;text-align:left}
+#menu button:hover,#menu button:focus-visible{background:var(--edge)}
+#menu i{width:10px;height:10px;border-radius:50%;flex:none}
+</style></head><body>
+<div class="chip" id="hint">WASD / arrows, or click / touch to slide</div>
+<div id="card" role="region" aria-live="polite" aria-label="Project details"></div>
+<button id="menuBtn" aria-expanded="false" aria-controls="menu">☰ Projects</button>
+<nav id="menu" aria-label="Quick menu"></nav>
+<button id="muteBtn" aria-pressed="false">🔊 Sound on</button>
+<div id="intro"><h1>Penguin Portfolio</h1><p>Slide across the ice and explore the projects.</p><button id="go">Start sliding</button><small>WASD / arrows · click or tap to move</small></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script type="module" src="main.js"></script></body>
+</html>

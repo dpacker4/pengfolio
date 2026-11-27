@@ -6,7 +6,7 @@ if(!window.THREE)document.querySelector('#hint').textContent='Three.js failed to
 const $ = s => document.querySelector(s);
 const rng = (s => () => (s = s * 16807 % 2147483647) / 2147483647)(42);
 const toon = (c, o = {}) => new THREE.MeshToonMaterial({ color: c, ...o });
-const colliders = [], lakes = [];
+const colliders = [], lakes = []; let groundMat;
 const segDist = (px, pz, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(px - ax - t * dx, pz - az - t * dz); };
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -17,15 +17,64 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xb9dcef);
 scene.fog = new THREE.Fog(0xb9dcef, 70, 150);
 const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 300);
-scene.add(new THREE.HemisphereLight(0xffffff, 0x9cc4dc, 0.8));
+const hemi = new THREE.HemisphereLight(0xffffff, 0x9cc4dc, 0.8); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff2dd, 0.7); sun.position.set(-20, 40, 15); scene.add(sun);
 
 addEventListener('resize', resize);
 function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 resize();
 
+const THEMES = {
+  physics(g) {
+    const mesh = (geo, c, x, y, z, par = g) => { const m = new THREE.Mesh(geo, toon(c)); m.position.set(x, y, z); par.add(m); return m; };
+    const solid = (x, z, r) => { const v = g.localToWorld(new THREE.Vector3(x, 0, z)); colliders.push({ x: v.x, z: v.z, r }); };
+    const steel = 0x5b6b7c;
+    const tp = new THREE.Group(); tp.position.set(-6.2, 0.35, -1.5); g.add(tp); solid(-6.2, -1.5, 0.8);
+    for (let i = 0; i < 3; i++) { const a = i * 2.094, leg = mesh(new THREE.CylinderGeometry(0.05, 0.07, 2.2, 6), steel, Math.sin(a) * 0.5, 1, Math.cos(a) * 0.5, tp); leg.rotation.set(-Math.cos(a) * 0.25, 0, Math.sin(a) * 0.25); }
+    const sc = new THREE.Group(); sc.position.y = 2.1; tp.add(sc);
+    mesh(new THREE.CylinderGeometry(0.22, 0.28, 2.2, 10), 0xe8eef5, 0, 0, 0, sc).rotation.x = -0.9;
+    const lens = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 8), new THREE.MeshBasicMaterial({ color: 0x7ff0ff })); lens.position.set(0, 0.68, -0.86); sc.add(lens);
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 256; const c = cv.getContext('2d');
+    c.fillStyle = '#0d2438'; c.fillRect(0, 0, 512, 256); c.fillStyle = '#9fe8ff'; c.textAlign = 'center';
+    c.font = '600 56px sans-serif'; c.fillText('S = k ln Ω', 256, 110); c.font = '600 42px sans-serif'; c.fillText('F Δx = T ΔS', 256, 190);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.6), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), side: THREE.DoubleSide }));
+    sign.position.set(5.8, 2.3, -2.5); g.add(sign); mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.6, 6), steel, 5.8, 1.1, -2.5); solid(5.8, -2.5, 0.6);
+    const R = 4.6, NR = 70, hr = 0.9, rays = [], holes = [{ x: -1.6, z: 0.4 }, { x: 1.7, z: -0.6 }];
+    mesh(new THREE.CylinderGeometry(R + 0.3, R + 0.3, 0.05, 32), 0x14324a, 0, 0.38, 0);
+    for (let i = 0; i < NR; i++) { const th = Math.PI * (i + Math.random() * 0.8) / NR; rays.push({ n: [Math.cos(th), Math.sin(th)], d: (Math.random() * 2 - 1) * R * 0.97, on: false }); }
+    const sticks = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.07, 0.07), new THREE.MeshBasicMaterial({ color: 0xfff1b8 }), NR); sticks.frustumCulled = false; g.add(sticks);
+    const dm = new THREE.Object3D();
+    const draw = i => { const r = rays[i]; dm.position.set(r.n[0] * r.d, 0.5, r.n[1] * r.d); dm.rotation.y = Math.atan2(-r.n[0], -r.n[1]); dm.scale.set(r.on ? 2 * Math.sqrt(R * R - r.d * r.d) : 0, 1, 1); dm.updateMatrix(); sticks.setMatrixAt(i, dm.matrix); };
+    const blocked = r => holes.some(h => Math.abs(h.x * r.n[0] + h.z * r.n[1] - r.d) < hr);
+    const free = () => rays.filter(r => !blocked(r)).length;
+    const hm = new THREE.MeshBasicMaterial({ color: 0x7ff0ff });
+    holes.forEach(h => { h.m = new THREE.Mesh(new THREE.RingGeometry(hr - 0.12, hr, 24).rotateX(-Math.PI / 2), hm); h.m.position.set(h.x, 0.54, h.z); g.add(h.m); });
+    rays.forEach((r, i) => { r.on = !blocked(r) && Math.random() > 0.5; draw(i); });
+    const die = mesh(new THREE.BoxGeometry(0.7, 0.7, 0.7), 0xffffff, 0, 3.2, 0);
+    die.add(new THREE.LineSegments(new THREE.EdgesGeometry(die.geometry), new THREE.LineBasicMaterial({ color: 0x0d2438 })));
+    let f = free(), acc = 0;
+    function step() {
+      const h = holes[Math.random() > 0.5 ? 1 : 0], o = holes[holes[0] === h ? 1 : 0], ox = h.x, oz = h.z;
+      h.x += (Math.random() - 0.5) * 0.7; h.z += (Math.random() - 0.5) * 0.7;
+      if (Math.hypot(h.x, h.z) > R - hr || Math.hypot(h.x - o.x, h.z - o.z) < 2 * hr) { h.x = ox; h.z = oz; return; }
+      const nf = free();
+      if (Math.random() < Math.exp(0.45 * (nf - f))) {
+        f = nf; h.m.position.x = h.x; h.m.position.z = h.z;
+        rays.forEach((r, i) => { if (r.on && blocked(r)) { r.on = false; draw(i); } });
+      } else { h.x = ox; h.z = oz; }
+    }
+    return { update(dt, t) {
+      if (Math.hypot(penguin.position.x - g.position.x, penguin.position.z - g.position.z) > 55) return;
+      sc.rotation.y = Math.sin(t * 0.15) * 1.2; die.rotation.x += dt * 0.7; die.rotation.y += dt * 0.9; die.position.y = 3.2 + Math.sin(t * 1.5) * 0.15;
+      for (acc += dt; acc > 0.06; acc -= 0.06) step();
+      for (let k = 0; k < 3; k++) { const i = (Math.random() * NR) | 0, r = rays[i]; r.on = !blocked(r) && Math.random() > 0.5; draw(i); }
+      sticks.instanceMatrix.needsUpdate = true;
+    } };
+  }
+};
+
 function buildWorld(projects) {
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(400, 48).rotateX(-Math.PI / 2), toon(0xf4fbff));
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(400, 48).rotateX(-Math.PI / 2), (groundMat = toon(0xf4fbff)));
   scene.add(ground);
   const zones = [];
   const list = projects.length ? projects : [{ id: 'welcome', title: 'Welcome', color: 0xffc46b, overview: 'Add entries to projects.js and islands appear.', home: true }];
@@ -37,7 +86,7 @@ function buildWorld(projects) {
     const island = new THREE.Mesh(new THREE.CylinderGeometry(9, 10, 0.6, 8), toon(0xbfe4f7));
     island.position.y = 0.05; g.add(island);
     const glow = new THREE.MeshBasicMaterial({ color: p.color });
-    let ring;
+    let ring, fx;
     if (p.home) {
       const dome = new THREE.Mesh(new THREE.SphereGeometry(4, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), toon(0xffffff));
       const door = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 2.6, 12).rotateX(Math.PI / 2), toon(0xf4fbff));
@@ -46,6 +95,9 @@ function buildWorld(projects) {
       hole.position.set(0, 0.9, 4.72);
       g.add(dome, door, hole);
       ring = new THREE.Mesh(new THREE.TorusGeometry(7, 0.12, 6, 40).rotateX(Math.PI / 2), glow);
+    } else if (THEMES[p.theme]) {
+      ring = new THREE.Mesh(new THREE.TorusGeometry(7, 0.12, 6, 40).rotateX(Math.PI / 2), glow);
+      g.lookAt(0, 0, 0); g.updateMatrixWorld(true); fx = THEMES[p.theme](g, p);
     } else {
       const arch = new THREE.Mesh(new THREE.TorusGeometry(3, 0.35, 8, 24, Math.PI), glow);
       arch.position.y = 3.2;
@@ -58,7 +110,7 @@ function buildWorld(projects) {
     ring.position.y = 0.4; g.add(ring);
     const light = new THREE.PointLight(p.color, 1.2, 18); light.position.y = 4; g.add(light);
     scene.add(g);
-    zones.push({ data: p, pos: g.position, radius: 7, ring, glow, active: false });
+    zones.push({ data: p, pos: g.position, radius: 7, ring, glow, fx, active: false });
   });
 
   const hubs = zones.filter(z => !z.data.home).map(z => z.pos);
@@ -122,6 +174,37 @@ function updateTrail(dt) {
     if (tLife[i] <= 0) tPos[i * 3 + 1] = -100;
   }
   tGeo.attributes.position.needsUpdate = true;
+}
+
+const DAY = { bg: new THREE.Color(0xb9dcef), gr: new THREE.Color(0xf4fbff), fl: new THREE.Color(0x9fcfea) }, NIGHT = { bg: new THREE.Color(0x0b1a33), gr: new THREE.Color(0x5d86ad), fl: new THREE.Color(0xffffff) };
+const aur = [0x3dffb0, 0x45c8ff, 0xa078ff].map((c, k) => {
+  const geo = new THREE.PlaneGeometry(220, 16, 70, 5).rotateX(-Math.PI / 2), p = geo.attributes.position, col = new Float32Array(p.count * 3), cc = new THREE.Color(c);
+  for (let i = 0; i < p.count; i++) { const v = Math.pow(Math.sin((p.getZ(i) + 8) / 16 * Math.PI), 1.5); col.set([cc.r * v, cc.g * v, cc.b * v], i * 3); p.setY(i, 20 + k * 3); }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+  m.frustumCulled = false; m.userData.base = Float32Array.from(p.array); scene.add(m); return m;
+});
+const SN = 450, sPos = new Float32Array(SN * 3), sGeo = new THREE.BufferGeometry();
+for (let i = 0; i < SN; i++) sPos.set([Math.random() * 90, Math.random() * 22, Math.random() * 90], i * 3);
+sGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
+const snow = new THREE.Points(sGeo, new THREE.PointsMaterial({ color: 0x9fcfea, size: 0.35, map: new THREE.CanvasTexture(pc), transparent: true, opacity: 0.85, depthWrite: false }));
+snow.frustumCulled = false; scene.add(snow);
+function atmos(t, dt, sp) {
+  const n = THREE.MathUtils.smoothstep(-Math.cos(t / 110 * 6.283), -0.3, 0.4);
+  scene.background.lerpColors(DAY.bg, NIGHT.bg, n); scene.fog.color.copy(scene.background);
+  groundMat.color.lerpColors(DAY.gr, NIGHT.gr, n); snow.material.color.lerpColors(DAY.fl, NIGHT.fl, n);
+  hemi.intensity = 0.8 - 0.4 * n; sun.intensity = 0.7 - 0.5 * n;
+  aur.forEach((m, j) => {
+    m.visible = n > 0.03; if (!m.visible) return;
+    m.material.opacity = n * 0.6; m.position.set(camTarget.x * 0.6, 0, camTarget.z * 0.6 + (j - 1) * 34);
+    const p = m.geometry.attributes.position, b = m.userData.base;
+    for (let i = 0; i < p.count; i++) p.setZ(i, b[i * 3 + 2] + Math.sin((b[i * 3] + m.position.x) * 0.06 + t * 0.3 + j * 2) * 9);
+    p.needsUpdate = true;
+  });
+  snow.position.set(camTarget.x - 45, 0, camTarget.z - 45);
+  const fall = (2 + sp / MAX * 4) * dt;
+  for (let i = 0; i < SN; i++) { let y = sPos[i * 3 + 1] - fall * (0.7 + (i % 5) * 0.15); if (y < 0) y += 22; sPos[i * 3 + 1] = y; sPos[i * 3] += Math.sin(t + i) * 0.4 * dt; }
+  sGeo.attributes.position.needsUpdate = true;
 }
 
 const zones = buildWorld(PROJECTS), penguin = buildPenguin(), tilt = penguin.children[0];
@@ -266,10 +349,12 @@ function tick() {
   updateTrail(dt);
   if (ac) { slide.g.gain.setTargetAtTime(Math.min(sp / MAX, 1) * (onLake ? 0.16 : 0.1), ac.currentTime, 0.1); slide.f.frequency.value = 1200 + sp * 90; }
 
+  atmos(t, dt, sp);
   let hit = null;
   zones.forEach(z => {
     const inside = Math.hypot(penguin.position.x - z.pos.x, penguin.position.z - z.pos.z) < z.radius;
     if (inside) hit = z;
+    if (z.fx) z.fx.update(dt, t);
     z.ring.rotation.y += dt * (inside ? 2.5 : 0.5);
     const s = 1 + (inside ? 0.06 * Math.sin(t * 6) : 0); z.ring.scale.set(s, 1, s);
   });

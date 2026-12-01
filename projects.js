@@ -11,5 +11,15 @@ export default [
     overview: 'Final year project investigating entropy as the origin of gravity-like attraction, using the mikado universe toy model. Two holes in a field of ray paths drift together because that leaves more arrangements free.',
     images: [],
     links: {}
+  },
+  {
+    id: 'fusion',
+    title: 'Fusion Plasma Sandbox',
+    theme: 'fusion',
+    color: 0xff7a45,
+    tags: ['Plasma physics', 'Numerical methods', 'Simulation'],
+    overview: 'Work in progress: a personal project in computational plasma physics, starting from charged-particle motion with the Boris integrator and heading towards tokamak orbits and a particle-in-cell code.',
+    images: [],
+    links: {}
   }
 ];

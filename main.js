@@ -70,6 +70,63 @@ const THEMES = {
       for (let k = 0; k < 3; k++) { const i = (Math.random() * NR) | 0, r = rays[i]; r.on = !blocked(r) && Math.random() > 0.5; draw(i); }
       sticks.instanceMatrix.needsUpdate = true;
     } };
+  },
+  fusion(g) {
+    const mesh = (geo, c, x, y, z, par = g) => { const m = new THREE.Mesh(geo, toon(c)); m.position.set(x, y, z); par.add(m); return m; };
+    const solid = (x, z, r) => { const v = g.localToWorld(new THREE.Vector3(x, 0, z)); colliders.push({ x: v.x, z: v.z, r }); };
+    const R0 = 2.6, Bt = 15, Bp = 3.75, W = 6, H = 1 / 60, M = 500;
+    const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const field = ([x, y, z]) => {
+      const Rr = Math.hypot(x, z), u = Rr - R0, r = Math.hypot(u, y) || 1e-6, bt = Bt * R0 / Rr, bp = Bp * r, rx = x / Rr, rz = z / Rr;
+      return [-bt * rz - bp * y / r * rx, bp * u / r, bt * rx - bp * y / r * rz];
+    };
+    const boris = (P, V, h, b) => {
+      const k = h / 2, t = [b[0] * k, b[1] * k, b[2] * k], s = 2 / (1 + t[0] * t[0] + t[1] * t[1] + t[2] * t[2]);
+      const c1 = cross(V, t), vp = [V[0] + c1[0], V[1] + c1[1], V[2] + c1[2]], c2 = cross(vp, [t[0] * s, t[1] * s, t[2] * s]);
+      for (let i = 0; i < 3; i++) { V[i] += c2[i]; P[i] += V[i] * h; }
+    };
+    const mk = (col, n, par) => {
+      const pos = new Float32Array(n * 3), geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.85 })); line.frustumCulled = false; par.add(line);
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), new THREE.MeshBasicMaterial({ color: col })); par.add(m);
+      return { pos, geo, M: n, m };
+    };
+    const tk = new THREE.Group(); tk.position.y = 2.4; g.add(tk); solid(0, 0, 3.7);
+    mesh(new THREE.CylinderGeometry(1, 1.4, 2.2, 10), 0x4a5a6a, 0, 1.1, 0);
+    tk.add(new THREE.Mesh(new THREE.TorusGeometry(R0, 0.9, 14, 56).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff8a5c, transparent: true, opacity: 0.18, depthWrite: false })));
+    const coil = toon(0xc98b4a);
+    for (let i = 0; i < 12; i++) { const pv = new THREE.Group(), c = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.07, 6, 24), coil); pv.rotation.y = i * Math.PI / 6; c.position.x = R0; pv.add(c); tk.add(pv); }
+    const spawn = o => {
+      const Rr = R0 + o.r * Math.cos(o.th), par = 2.6 * o.c, pe = 2.6 * Math.sqrt(1 - o.c * o.c), ph = o.ph;
+      o.P = [Rr * Math.cos(ph), o.r * Math.sin(o.th), Rr * Math.sin(ph)];
+      o.V = [-Math.sin(ph) * par + Math.cos(ph) * pe, 0, Math.cos(ph) * par + Math.sin(ph) * pe];
+      for (let i = 0; i < o.M; i++) o.pos.set(o.P, i * 3);
+    };
+    const parts = [[0.5, 0, 0, 0.95, 0xffffff], [0.5, 0, 2, 0.12, 0x7ff0ff], [0.45, 1.05, 4, 0.2, 0xffd166]].map(([r, th, ph, c, col]) => { const o = Object.assign(mk(col, M, tk), { r, th, ph, c }); spawn(o); return o; });
+    const pad = new THREE.Group(); pad.position.set(-5.6, 0.4, 1.2); g.add(pad);
+    mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.06, 24), 0x14324a, 0, 0, 0, pad);
+    const reset = o => { o.P = [0.2, 0, 0]; o.V = [0, 0, 1.2]; for (let i = 0; i < o.M; i++) o.pos.set([0.2, 0.15, 0], i * 3); };
+    const bo = mk(0x7ff0ff, 120, pad), eu = mk(0xffa24d, 120, pad); reset(bo); reset(eu);
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 256; const c = cv.getContext('2d');
+    c.fillStyle = '#0d2438'; c.fillRect(0, 0, 512, 256); c.textAlign = 'center'; c.font = '600 44px sans-serif';
+    c.fillStyle = '#7ff0ff'; c.fillText('Boris: holds its orbit', 256, 100); c.fillStyle = '#ffa24d'; c.fillText('Euler: gains energy', 256, 180);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.6), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), side: THREE.DoubleSide }));
+    sign.position.set(-5.6, 2.3, 3.6); g.add(sign); mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.6, 6), 0x5b6b7c, -5.6, 1.1, 3.6); solid(-5.6, 3.6, 0.6);
+    let pacc = 0;
+    return { update(dt) {
+      if (Math.hypot(penguin.position.x - g.position.x, penguin.position.z - g.position.z) > 55) return;
+      parts.forEach(o => {
+        for (let i = 0; i < 6; i++) boris(o.P, o.V, dt / 6, field(o.P));
+        if (Math.hypot(Math.hypot(o.P[0], o.P[2]) - R0, o.P[1]) > 0.92) spawn(o);
+        o.pos.copyWithin(0, 3); o.pos.set(o.P, (o.M - 1) * 3); o.geo.attributes.position.needsUpdate = true; o.m.position.set(o.P[0], o.P[1], o.P[2]);
+      });
+      for (pacc += dt; pacc > H; pacc -= H) {
+        boris(bo.P, bo.V, H, [0, W, 0]);
+        const k = cross(eu.V, [0, W, 0]); for (let i = 0; i < 3; i++) { eu.P[i] += eu.V[i] * H; eu.V[i] += k[i] * H; }
+      }
+      if (Math.hypot(eu.P[0], eu.P[2]) > 1.25) reset(eu);
+      [bo, eu].forEach(o => { o.pos.copyWithin(0, 3); o.pos.set([o.P[0], 0.15, o.P[2]], (o.M - 1) * 3); o.geo.attributes.position.needsUpdate = true; o.m.position.set(o.P[0], 0.15, o.P[2]); });
+    } };
   }
 };
 

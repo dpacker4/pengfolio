@@ -14,7 +14,7 @@ Edit `projects.js`. Each entry becomes an island on the map:
 
 - An empty array shows only the Welcome igloo.
 - Images can be normal URLs or relative paths (e.g. an `img/` folder).
-- `theme` is optional. Without it you get the glowing arch. Add new themes to the `THEMES` object in `main.js`.
+- `theme` is optional ('physics' and 'fusion' exist). Without it you get the glowing arch. Add new themes to the `THEMES` object in `main.js`.
 
 ## Controls
 WASD / arrows, or click / tap (hold to steer). The Projects menu teleports to any island. Esc closes the menu.

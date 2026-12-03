@@ -52,6 +52,13 @@ const THEMES = {
     rays.forEach((r, i) => { r.on = !blocked(r) && Math.random() > 0.5; draw(i); });
     const die = mesh(new THREE.BoxGeometry(0.7, 0.7, 0.7), 0xffffff, 0, 3.2, 0);
     die.add(new THREE.LineSegments(new THREE.EdgesGeometry(die.geometry), new THREE.LineBasicMaterial({ color: 0x0d2438 })));
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(18, 18).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x7a5cff, map: new THREE.CanvasTexture(pc), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+    glow.position.set(0, 9, 0); g.add(glow);
+    const rayMat = new THREE.MeshBasicMaterial({ color: 0xb8a8ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }), rayG = new THREE.Group(); g.add(rayG);
+    for (let i = 0; i < 18; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(30, 0.1).rotateX(-Math.PI / 2), rayMat), a = Math.PI * i / 18, d = (Math.random() * 2 - 1) * 9; m.rotation.y = a; m.position.set(Math.sin(a) * d, 0.56, Math.cos(a) * d); rayG.add(m); }
+    const syms = ['Ω', 'S', 'k', 'ln', 'ΔS', 'T'].map(s => { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const x = cv.getContext('2d'); x.fillStyle = '#7a5cff'; x.font = '700 84px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(s, 64, 70); return new THREE.CanvasTexture(cv); });
+    const sprites = Array.from({ length: 18 }, (_, i) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: syms[i % 6], transparent: true, opacity: 0, depthWrite: false })); sp.userData = { a: Math.random() * 6.283, r: 2 + Math.random() * 6, ph: Math.random() * 12 }; sp.scale.set(1.4, 1.4, 1); g.add(sp); return sp; });
+    const dice = Array.from({ length: 8 }, () => { const d = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.55, 0.55), toon(0x9b8cff)); d.add(new THREE.LineSegments(new THREE.EdgesGeometry(d.geometry), new THREE.LineBasicMaterial({ color: 0x2a1f66 }))); d.userData = { a: Math.random() * 6.283, r: 1 + Math.random() * 7, ph: Math.random() * 10, w: [Math.random() * 3, Math.random() * 3] }; d.scale.setScalar(0.001); g.add(d); return d; });
     let f = free(), acc = 0;
     function step() {
       const h = holes[Math.random() > 0.5 ? 1 : 0], o = holes[holes[0] === h ? 1 : 0], ox = h.x, oz = h.z;
@@ -63,8 +70,12 @@ const THEMES = {
         rays.forEach((r, i) => { if (r.on && blocked(r)) { r.on = false; draw(i); } });
       } else { h.x = ox; h.z = oz; }
     }
-    return { update(dt, t) {
+    return { update(dt, t, pr) {
+      holes.forEach(h => h.m.scale.setScalar(1 + 0.25 * pr * Math.sin(t * 5)));
       if (Math.hypot(penguin.position.x - g.position.x, penguin.position.z - g.position.z) > 55) return;
+      glow.material.opacity = 0.55 * pr * (0.85 + 0.15 * Math.sin(t * 2)); rayMat.opacity = 0.7 * pr; rayG.rotation.y = t * 0.1;
+      sprites.forEach(s => { const u = s.userData, life = ((t * 0.5 + u.ph) % 12) / 12; s.position.set(Math.cos(u.a + t * 0.15) * u.r, 0.6 + life * 12, Math.sin(u.a + t * 0.15) * u.r); s.material.opacity = pr * Math.sin(Math.PI * life) * 0.95; });
+      dice.forEach(d => { const u = d.userData, life = ((t * 0.7 + u.ph) % 10) / 10; d.position.set(Math.cos(u.a) * u.r, 0.7 + 11 * (1 - life * life), Math.sin(u.a) * u.r); d.rotation.x += dt * u.w[0] * (1 - life); d.rotation.y += dt * u.w[1] * (1 - life); d.scale.setScalar(Math.max(0.001, pr)); });
       sc.rotation.y = Math.sin(t * 0.15) * 1.2; die.rotation.x += dt * 0.7; die.rotation.y += dt * 0.9; die.position.y = 3.2 + Math.sin(t * 1.5) * 0.15;
       for (acc += dt; acc > 0.06; acc -= 0.06) step();
       for (let k = 0; k < 3; k++) { const i = (Math.random() * NR) | 0, r = rays[i]; r.on = !blocked(r) && Math.random() > 0.5; draw(i); }
@@ -93,7 +104,9 @@ const THEMES = {
     };
     const tk = new THREE.Group(); tk.position.y = 2.4; g.add(tk); solid(0, 0, 3.7);
     mesh(new THREE.CylinderGeometry(1, 1.4, 2.2, 10), 0x4a5a6a, 0, 1.1, 0);
-    tk.add(new THREE.Mesh(new THREE.TorusGeometry(R0, 0.9, 14, 56).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff8a5c, transparent: true, opacity: 0.18, depthWrite: false })));
+    const plasma = new THREE.Mesh(new THREE.TorusGeometry(R0, 0.9, 14, 56).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff8a5c, transparent: true, opacity: 0.18, depthWrite: false })); tk.add(plasma);
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(16, 16).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff7a45, map: new THREE.CanvasTexture(pc), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+    glow.position.set(0, 9, 0); g.add(glow);
     const coil = toon(0xc98b4a);
     for (let i = 0; i < 12; i++) { const pv = new THREE.Group(), c = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.07, 6, 24), coil); pv.rotation.y = i * Math.PI / 6; c.position.x = R0; pv.add(c); tk.add(pv); }
     const spawn = o => {
@@ -113,7 +126,8 @@ const THEMES = {
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.6), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), side: THREE.DoubleSide }));
     sign.position.set(-5.6, 2.3, 3.6); g.add(sign); mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.6, 6), 0x5b6b7c, -5.6, 1.1, 3.6); solid(-5.6, 3.6, 0.6);
     let pacc = 0;
-    return { update(dt) {
+    return { update(dt, t, pr) {
+      plasma.material.opacity = 0.18 + 0.32 * pr * (0.8 + 0.2 * Math.sin(t * 3)); glow.material.opacity = 0.6 * pr * (0.85 + 0.15 * Math.sin(t * 2.3));
       if (Math.hypot(penguin.position.x - g.position.x, penguin.position.z - g.position.z) > 55) return;
       parts.forEach(o => {
         for (let i = 0; i < 6; i++) boris(o.P, o.V, dt / 6, field(o.P));
@@ -218,7 +232,8 @@ const tGeo = new THREE.BufferGeometry(); tGeo.setAttribute('position', new THREE
 const pc = document.createElement('canvas'); pc.width = pc.height = 32;
 const px = pc.getContext('2d'), pg = px.createRadialGradient(16, 16, 0, 16, 16, 16);
 pg.addColorStop(0, '#fff'); pg.addColorStop(1, 'rgba(255,255,255,0)'); px.fillStyle = pg; px.fillRect(0, 0, 32, 32);
-scene.add(Object.assign(new THREE.Points(tGeo, new THREE.PointsMaterial({ color: 0x7fc4ee, size: 1.2, map: new THREE.CanvasTexture(pc), transparent: true, opacity: 0.9, depthWrite: false })), { frustumCulled: false }));
+const trailMat = new THREE.PointsMaterial({ color: 0x7fc4ee, size: 1.2, map: new THREE.CanvasTexture(pc), transparent: true, opacity: 0.9, depthWrite: false });
+scene.add(Object.assign(new THREE.Points(tGeo, trailMat), { frustumCulled: false }));
 let tIdx = 0;
 function emit(x, z) {
   const i = tIdx++ % N, a = rng() * 6.283, v = 0.6 + rng() * 1.2;
@@ -233,6 +248,8 @@ function updateTrail(dt) {
   tGeo.attributes.position.needsUpdate = true;
 }
 
+let pres = 0, vigZ = null;
+const tint = new THREE.Color(), vig = $('#vig');
 const DAY = { bg: new THREE.Color(0xb9dcef), gr: new THREE.Color(0xf4fbff), fl: new THREE.Color(0x9fcfea) }, NIGHT = { bg: new THREE.Color(0x0b1a33), gr: new THREE.Color(0x5d86ad), fl: new THREE.Color(0xffffff) };
 const aur = [0x3dffb0, 0x45c8ff, 0xa078ff].map((c, k) => {
   const geo = new THREE.PlaneGeometry(220, 16, 70, 5).rotateX(-Math.PI / 2), p = geo.attributes.position, col = new Float32Array(p.count * 3), cc = new THREE.Color(c);
@@ -248,9 +265,23 @@ const snow = new THREE.Points(sGeo, new THREE.PointsMaterial({ color: 0x9fcfea, 
 snow.frustumCulled = false; scene.add(snow);
 function atmos(t, dt, sp) {
   const n = THREE.MathUtils.smoothstep(-Math.cos(t / 110 * 6.283), -0.3, 0.4);
-  scene.background.lerpColors(DAY.bg, NIGHT.bg, n); scene.fog.color.copy(scene.background);
-  groundMat.color.lerpColors(DAY.gr, NIGHT.gr, n); snow.material.color.lerpColors(DAY.fl, NIGHT.fl, n);
-  hemi.intensity = 0.8 - 0.4 * n; sun.intensity = 0.7 - 0.5 * n;
+  let pz = null, pm = 0, nz = null, nd = 1e9; const tp = {};
+  for (const z of zones) {
+    const pr = z.pr || 0, d = Math.hypot(penguin.position.x - z.pos.x, penguin.position.z - z.pos.z);
+    if (pr > pm) { pm = pr; pz = z; } if (d < nd) { nd = d; nz = z; }
+    if (z.data.theme) tp[z.data.theme] = Math.max(tp[z.data.theme] || 0, pr);
+  }
+  pres = pm; tint.setHex(pz ? (pz.data.tint ?? pz.data.color) : 0xffffff);
+  const th = nz && nz.data.theme, npr = nz ? nz.pr || 0 : 0, appr = THREE.MathUtils.clamp((32 - nd) / 22, 0, 1);
+  const order = th === 'physics' ? appr * (1 - npr) : 0, spark = th === 'fusion' ? npr : 0;
+  scene.background.lerpColors(DAY.bg, NIGHT.bg, n).lerp(tint, pm * 0.28); scene.fog.color.copy(scene.background);
+  groundMat.color.lerpColors(DAY.gr, NIGHT.gr, n).lerp(tint, pm * 0.18);
+  snow.material.color.lerpColors(DAY.fl, NIGHT.fl, n).lerp(tint, Math.max(spark, order * 0.6, pm * (th === 'physics' ? 0.85 : 0.4))); snow.material.size = 0.35 + 0.3 * spark + 0.3 * order + 0.4 * (th === 'physics' ? npr : 0);
+  hemi.intensity = 0.8 - 0.4 * n; sun.intensity = 0.7 - 0.5 * n; hemi.color.setHex(0xffffff).lerp(tint, pm * 0.35);
+  trailMat.color.setHex(0x7fc4ee).lerp(tint, pm * 0.85);
+  vig.style.opacity = pm * 0.9;
+  if (pz && pz !== vigZ) { vigZ = pz; vig.style.background = `radial-gradient(ellipse at center, transparent 40%, rgba(${tint.r * 255 | 0},${tint.g * 255 | 0},${tint.b * 255 | 0},0.7) 130%)`; }
+  if (ac && lay) { const a = ac.currentTime, f = tp.fusion || 0; lay.mikG.gain.setTargetAtTime((tp.physics || 0) * 1.2, a, 0.3); lay.fusG.gain.setTargetAtTime(f * 0.55, a, 0.3); lay.hum.o.frequency.setTargetAtTime(55 + 35 * f, a, 0.4); lay.lp.frequency.setTargetAtTime(300 + 900 * f, a, 0.4); }
   aur.forEach((m, j) => {
     m.visible = n > 0.03; if (!m.visible) return;
     m.material.opacity = n * 0.6; m.position.set(camTarget.x * 0.6, 0, camTarget.z * 0.6 + (j - 1) * 34);
@@ -259,8 +290,15 @@ function atmos(t, dt, sp) {
     p.needsUpdate = true;
   });
   snow.position.set(camTarget.x - 45, 0, camTarget.z - 45);
-  const fall = (2 + sp / MAX * 4) * dt;
-  for (let i = 0; i < SN; i++) { let y = sPos[i * 3 + 1] - fall * (0.7 + (i % 5) * 0.15); if (y < 0) y += 22; sPos[i * 3 + 1] = y; sPos[i * 3] += Math.sin(t + i) * 0.4 * dt; }
+  const fall = (2 + sp / MAX * 4) * dt * (1 - 2.2 * spark), wx = snow.position.x, wz = snow.position.z, cx = nz ? nz.pos.x : 0, cz = nz ? nz.pos.z : 0;
+  for (let i = 0; i < SN; i++) {
+    const i3 = i * 3;
+    let y = sPos[i3 + 1] - fall * (0.7 + (i % 5) * 0.15), x = sPos[i3] + Math.sin(t + i) * 0.4 * dt, z = sPos[i3 + 2];
+    if (order > 0) { const k = Math.min(1, 2.5 * order * dt); x += ((i % 30) * 3 + 1.5 - x) * k; z += ((i / 30 | 0) * 6 + 3 - z) * k; }
+    else if (th === 'physics' && npr > 0) { x += (Math.random() - 0.5) * 70 * npr * dt; z += (Math.random() - 0.5) * 70 * npr * dt; }
+    if (spark > 0.01) { const dx = wx + x - cx, dz = wz + z - cz, r = Math.max(Math.hypot(dx, dz), 1.5); x += -dz / r * 5 * spark * dt; z += dx / r * 5 * spark * dt; }
+    sPos[i3] = (x + 90) % 90; sPos[i3 + 2] = (z + 90) % 90; sPos[i3 + 1] = y < 0 ? y + 22 : y > 22 ? y - 22 : y;
+  }
   sGeo.attributes.position.needsUpdate = true;
 }
 
@@ -320,12 +358,20 @@ btn.onclick = () => btn.setAttribute('aria-expanded', menu.classList.toggle('on'
 addEventListener('keydown', e => { if (e.code === 'Escape') closeMenu(); });
 
 const muteBtn = $('#muteBtn');
-let ac, master, slide, muted = false;
+let ac, master, slide, lay, muted = false;
 try { muted = localStorage.getItem('mute') === '1'; } catch (e) {}
 function setMute() {
   muteBtn.textContent = muted ? '🔇 Sound off' : '🔊 Sound on'; muteBtn.setAttribute('aria-pressed', String(muted));
   if (master) master.gain.setTargetAtTime(muted ? 0 : 0.6, ac.currentTime, 0.1);
   try { localStorage.setItem('mute', muted ? '1' : '0'); } catch (e) {}
+}
+function initLayers() {
+  const mk = (type, f, g) => { const o = ac.createOscillator(), gn = ac.createGain(); o.type = type; o.frequency.value = f; gn.gain.value = g; o.connect(gn); o.start(); return { o, gn }; };
+  const mikG = ac.createGain(); mikG.gain.value = 0; mikG.connect(master);
+  [220, 220.7, 329.6, 494.2, 659.3].forEach(f => mk('sine', f, 0.09).gn.connect(mikG));
+  const fusG = ac.createGain(), lp = ac.createBiquadFilter(); fusG.gain.value = 0; lp.type = 'lowpass'; lp.frequency.value = 300; lp.connect(fusG); fusG.connect(master);
+  const hum = mk('sawtooth', 55, 0.14); hum.gn.connect(lp); mk('square', 110.4, 0.05).gn.connect(lp);
+  lay = { mikG, fusG, hum, lp };
 }
 function initAudio() {
   if (ac) return;
@@ -340,7 +386,7 @@ function initAudio() {
   };
   const wind = band(500, 0.6, 0.07), lfo = ac.createOscillator(), lg = ac.createGain();
   lfo.frequency.value = 0.08; lg.gain.value = 250; lfo.connect(lg); lg.connect(wind.f.frequency); lfo.start();
-  slide = band(1800, 0.8, 0);
+  slide = band(1800, 0.8, 0); initLayers();
 }
 function chime() {
   if (!ac || muted) return;
@@ -411,7 +457,8 @@ function tick() {
   zones.forEach(z => {
     const inside = Math.hypot(penguin.position.x - z.pos.x, penguin.position.z - z.pos.z) < z.radius;
     if (inside) hit = z;
-    if (z.fx) z.fx.update(dt, t);
+    z.pr = (z.pr || 0) + ((inside ? 1 : 0) - (z.pr || 0)) * (1 - Math.exp(-2.5 * dt));
+    if (z.fx) z.fx.update(dt, t, z.pr || 0);
     z.ring.rotation.y += dt * (inside ? 2.5 : 0.5);
     const s = 1 + (inside ? 0.06 * Math.sin(t * 6) : 0); z.ring.scale.set(s, 1, s);
   });
@@ -419,7 +466,7 @@ function tick() {
   if (hit !== (cur || null)) { zones.forEach(z => z.active = z === hit); showZone(hit); }
 
   camTarget.lerp(penguin.position, 1 - Math.exp(-4 * dt));
-  camera.position.set(camTarget.x, 30, camTarget.z + 22);
+  camera.position.set(camTarget.x, 30 - 3 * pres, camTarget.z + 22 - 2 * pres);
   camera.lookAt(camTarget);
   renderer.render(scene, camera);
   requestAnimationFrame(tick);

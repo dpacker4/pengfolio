@@ -7,6 +7,7 @@ export default [
     title: 'Entropy & the Mikado Universe',
     theme: 'physics',
     color: 0x9b8cff,
+    tint: 0x5a3cf0, // optional deeper colour for the screen wash
     tags: ['Entropic gravity', 'Statistical mechanics', 'Simulation'],
     overview: 'Final year project investigating entropy as the origin of gravity-like attraction, using the mikado universe toy model. Two holes in a field of ray paths drift together because that leaves more arrangements free.',
     images: [],
